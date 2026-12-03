@@ -1,0 +1,116 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   GLOBAL
+   ============================================================ */
+
+html {
+  scroll-behavior: smooth;
+  transition:
+    background-color 0.4s ease,
+    color 0.4s ease;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+
+  background: #faf7fa;
+  color: #241524;
+
+  transition:
+    background-color 0.4s ease,
+    color 0.4s ease;
+}
+
+/* ============================================================
+   DARK MODE
+   ============================================================ */
+
+html.dark body {
+  background: #080608;
+  color: #ffffff;
+}
+
+/* ============================================================
+   LIGHT MODE
+   ============================================================ */
+
+html.light body {
+  background: #faf7fa;
+  color: #241524;
+}
+
+/* ============================================================
+   GRADIENT ANIMATION
+   ============================================================ */
+
+@keyframes gradient-x {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.animate-gradient-x {
+  background-size: 200% 200%;
+  animation: gradient-x 6s ease infinite;
+}
+
+/* ============================================================
+   SMOOTH BUTTON / LINK
+   ============================================================ */
+
+a,
+button {
+  transition: all 0.3s ease;
+}
+
+/* ============================================================
+   SELECTION
+   ============================================================ */
+
+::selection {
+  background: rgba(217, 138, 203, 0.3);
+  color: inherit;
+}
+
+/* ============================================================
+   SCROLLBAR
+   ============================================================ */
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #faf7fa;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d98acb;
+  border-radius: 999px;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #080608;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #8f4a88;
+}
+
+/* ============================================================
+   MOBILE TAP
+   ============================================================ */
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
