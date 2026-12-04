@@ -279,12 +279,15 @@ const initialTables = Array.from({ length: 12 }, (_, i) => ({
   occupied: false,
 }));
 
+const STAFF_DEMO_EMAIL = "campusbite.staff@gmail.com";
+const STAFF_DEMO_PASSWORD = "Staff@123";
+
 const initialUsers = [
   {
     id: 1,
     name: "Campus Admin",
-    email: "staff@campusbite.local",
-    password: "Staff@123",
+    email: STAFF_DEMO_EMAIL,
+    password: STAFF_DEMO_PASSWORD,
     role: "staff",
     phone: "9876543210",
   },
@@ -363,21 +366,28 @@ for (let i = 3; i <= 15; i += 1) {
   const tax = subtotal * 0.05;
   const status = demoStatuses[i % demoStatuses.length];
   const payment =
-    status === "Cancelled" ? (i % 2 ? "Refunded" : "Pending") :
-    status === "Pending" ? "Pending" : "Paid";
+    status === "Cancelled"
+      ? i % 2
+        ? "Refunded"
+        : "Pending"
+      : status === "Pending"
+        ? "Pending"
+        : "Paid";
   initialOrders.push({
     id: `CB-${String(i).padStart(3, "0")}`,
     token: `CB-${String(i).padStart(3, "0")}`,
     customer: demoCustomers[i % demoCustomers.length],
     userId: i % 4 === 0 ? 2 : 100 + i,
     table: `Table ${String((i % 12) + 1).padStart(2, "0")}`,
-    items: [{
-      id: menuItem.id,
-      name: menuItem.name,
-      emoji: menuItem.emoji,
-      price: menuItem.price,
-      qty,
-    }],
+    items: [
+      {
+        id: menuItem.id,
+        name: menuItem.name,
+        emoji: menuItem.emoji,
+        price: menuItem.price,
+        qty,
+      },
+    ],
     subtotal,
     tax,
     total: subtotal + tax,
@@ -428,6 +438,8 @@ function App() {
   );
   const [page, setPage] = useState("dashboard");
   const [role, setRole] = useState("student");
+  const [staffLoginOpen, setStaffLoginOpen] = useState(false);
+  const [staffLoginError, setStaffLoginError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [search, setSearch] = useState("");
@@ -449,9 +461,7 @@ function App() {
   const [tokenInput, setTokenInput] = useState("");
   const [inventoryEdit, setInventoryEdit] = useState(null);
   const [dateFilter, setDateFilter] = useState("All");
-  const [theme, setTheme] = useState(() =>
-    getStored("cb_theme", "light"),
-  );
+  const [theme, setTheme] = useState(() => getStored("cb_theme", "light"));
   const [showPassword, setShowPassword] = useState(false);
   const [rememberSession, setRememberSession] = useState(true);
   const [authLoading, setAuthLoading] = useState(false);
@@ -492,7 +502,10 @@ function App() {
     [tables],
   );
   useEffect(() => {
-    localStorage.setItem("cb_cart", JSON.stringify(Array.isArray(cart) ? cart : []));
+    localStorage.setItem(
+      "cb_cart",
+      JSON.stringify(Array.isArray(cart) ? cart : []),
+    );
   }, [cart]);
   useEffect(
     () => localStorage.setItem("cb_session", JSON.stringify(currentUser)),
@@ -534,6 +547,37 @@ function App() {
       setRole(user.role);
       setPage("dashboard");
       notify(`Welcome back, ${user.name}!`);
+    }, 650);
+  };
+
+  const staffDemoLogin = (e) => {
+    e.preventDefault();
+    setAuthLoading(true);
+    setStaffLoginError("");
+
+    setTimeout(() => {
+      setAuthLoading(false);
+      if (
+        authForm.email.trim().toLowerCase() !== STAFF_DEMO_EMAIL ||
+        authForm.password !== STAFF_DEMO_PASSWORD
+      ) {
+        setStaffLoginError("Invalid staff email or password.");
+        return;
+      }
+
+      const staffUser =
+        users.find((user) => user.role === "staff") || initialUsers[0];
+      setCurrentUser({
+        ...staffUser,
+        email: STAFF_DEMO_EMAIL,
+        password: STAFF_DEMO_PASSWORD,
+        role: "staff",
+      });
+      setRole("staff");
+      setPage("dashboard");
+      setStaffLoginOpen(false);
+      setAuthForm({ name: "", email: "", password: "", phone: "" });
+      notify(`Welcome back, ${staffUser.name}!`);
     }, 650);
   };
 
@@ -833,25 +877,25 @@ function App() {
     role === "staff" ? true : o.userId === currentUser?.id,
   );
 
-  const filteredMenu = useMemo(
-    () => {
-      const filtered = menuItems.filter((item) => {
-        const matchesCategory =
-          category === "All" || item.category === category;
-        const matchesSearch = item.name
-          .toLowerCase()
-          .includes(search.toLowerCase());
-        return matchesCategory && matchesSearch;
-      });
-      return [...filtered].sort((a, b) => {
-        if (menuSort === "price-low") return a.price - b.price;
-        if (menuSort === "price-high") return b.price - a.price;
-        if (menuSort === "popular") return Number(b.popular || b.recommended) - Number(a.popular || a.recommended);
-        return a.name.localeCompare(b.name);
-      });
-    },
-    [menuItems, category, search, menuSort],
-  );
+  const filteredMenu = useMemo(() => {
+    const filtered = menuItems.filter((item) => {
+      const matchesCategory = category === "All" || item.category === category;
+      const matchesSearch = item.name
+        .toLowerCase()
+        .includes(search.toLowerCase());
+      return matchesCategory && matchesSearch;
+    });
+    return [...filtered].sort((a, b) => {
+      if (menuSort === "price-low") return a.price - b.price;
+      if (menuSort === "price-high") return b.price - a.price;
+      if (menuSort === "popular")
+        return (
+          Number(b.popular || b.recommended) -
+          Number(a.popular || a.recommended)
+        );
+      return a.name.localeCompare(b.name);
+    });
+  }, [menuItems, category, search, menuSort]);
 
   const revenue = orders
     .filter((o) => o.payment === "Paid")
@@ -982,6 +1026,90 @@ function App() {
   // AUTH SCREEN
   // ----------------------------------------------------------
 
+  if (staffLoginOpen) {
+    return (
+      <div className="min-h-screen bg-[#fffaf5] flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-orange-100 p-8 md:p-10">
+          <div className="w-14 h-14 rounded-2xl bg-orange-500 text-white flex items-center justify-center">
+            <Utensils size={26} />
+          </div>
+          <p className="text-orange-600 text-sm font-bold uppercase tracking-wider mt-7">
+            CampusBite staff
+          </p>
+          <h1 className="text-3xl font-black text-gray-900 mt-2">
+            Staff sign in
+          </h1>
+          <p className="text-gray-500 text-sm mt-2">
+            Sign in with the staff demo account to open the staff dashboard.
+          </p>
+
+          <form onSubmit={staffDemoLogin} className="space-y-4 mt-7">
+            <label className="block text-sm font-semibold text-gray-700">
+              Gmail address
+            </label>
+            <input
+              required
+              type="email"
+              value={authForm.email}
+              onChange={(e) => {
+                setAuthForm({ ...authForm, email: e.target.value });
+                setStaffLoginError("");
+              }}
+              placeholder="campusbite.staff@gmail.com"
+              className="w-full p-3.5 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-orange-400"
+            />
+            <label className="block text-sm font-semibold text-gray-700">
+              Password
+            </label>
+            <input
+              required
+              type="password"
+              value={authForm.password}
+              onChange={(e) => {
+                setAuthForm({ ...authForm, password: e.target.value });
+                setStaffLoginError("");
+              }}
+              placeholder="Enter staff password"
+              className="w-full p-3.5 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-orange-400"
+            />
+            {staffLoginError && (
+              <p role="alert" className="text-sm font-medium text-red-600">
+                {staffLoginError}
+              </p>
+            )}
+            <button
+              disabled={authLoading}
+              className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold shadow-lg shadow-orange-200 transition flex items-center justify-center gap-2"
+            >
+              {authLoading ? (
+                <>
+                  <RefreshCw size={18} className="animate-spin" /> Signing in...
+                </>
+              ) : (
+                <>
+                  Sign in to staff dashboard <ChevronRight size={18} />
+                </>
+              )}
+            </button>
+          </form>
+
+       
+          <button
+            type="button"
+            onClick={() => {
+              setStaffLoginOpen(false);
+              setStaffLoginError("");
+              setAuthForm({ name: "", email: "", password: "", phone: "" });
+            }}
+            className="w-full mt-5 py-3 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-50"
+          >
+            Back to student dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return (
       <div className="min-h-screen bg-[#fffaf5] flex items-center justify-center p-4">
@@ -1107,17 +1235,38 @@ function App() {
               {authMode === "login" && (
                 <div className="flex items-center justify-between">
                   <label className="flex items-center gap-2 text-sm text-gray-600">
-                    <input type="checkbox" checked={rememberSession} onChange={(e) => setRememberSession(e.target.checked)} />
+                    <input
+                      type="checkbox"
+                      checked={rememberSession}
+                      onChange={(e) => setRememberSession(e.target.checked)}
+                    />
                     Remember demo session
                   </label>
-                  <button type="button" onClick={() => setShowPassword((value) => !value)} className="text-sm font-bold text-orange-600">
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    className="text-sm font-bold text-orange-600"
+                  >
                     {showPassword ? "Hide" : "Show"} password
                   </button>
                 </div>
               )}
 
-              <button disabled={authLoading} className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold shadow-lg shadow-orange-200 transition flex items-center justify-center gap-2">
-                {authLoading ? <><RefreshCw size={18} className="animate-spin" /> Signing in...</> : <>{authMode === "login" ? "Sign In" : "Create Account"} <ChevronRight size={18} /></>}
+              <button
+                disabled={authLoading}
+                className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold shadow-lg shadow-orange-200 transition flex items-center justify-center gap-2"
+              >
+                {authLoading ? (
+                  <>
+                    <RefreshCw size={18} className="animate-spin" /> Signing
+                    in...
+                  </>
+                ) : (
+                  <>
+                    {authMode === "login" ? "Sign In" : "Create Account"}{" "}
+                    <ChevronRight size={18} />
+                  </>
+                )}
               </button>
             </form>
 
@@ -1135,13 +1284,7 @@ function App() {
               </button>
             </div>
 
-            {authMode === "login" && (
-              <div className="mt-7 p-4 bg-orange-50 rounded-xl text-xs text-gray-600 space-y-2">
-                <p className="font-bold text-gray-800">Demo credentials</p>
-                <p>Student: student@campusbite.local / Student@123</p>
-                <p>Staff: staff@campusbite.local / Staff@123</p>
-              </div>
-            )}
+           
           </div>
         </div>
       </div>
@@ -2083,7 +2226,10 @@ function App() {
       </div>
       <div className="grid md:grid-cols-2 gap-3 mb-5">
         <div className="relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={17} />
+          <Search
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+            size={17}
+          />
           <input
             value={inventorySearch}
             onChange={(e) => setInventorySearch(e.target.value)}
@@ -2091,8 +2237,16 @@ function App() {
             className="w-full pl-11 pr-4 py-3 border border-gray-200 bg-white rounded-xl"
           />
         </div>
-        <select value={inventoryCategory} onChange={(e) => setInventoryCategory(e.target.value)} className="px-4 py-3 border border-gray-200 bg-white rounded-xl">
-          {["All", ...new Set(menuItems.map((item) => item.category))].map((item) => <option key={item}>{item}</option>)}
+        <select
+          value={inventoryCategory}
+          onChange={(e) => setInventoryCategory(e.target.value)}
+          className="px-4 py-3 border border-gray-200 bg-white rounded-xl"
+        >
+          {["All", ...new Set(menuItems.map((item) => item.category))].map(
+            (item) => (
+              <option key={item}>{item}</option>
+            ),
+          )}
         </select>
       </div>
       <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
@@ -2113,89 +2267,98 @@ function App() {
             </thead>
             <tbody>
               {menuItems
-                .filter((item) =>
-                  item.name.toLowerCase().includes(inventorySearch.toLowerCase()) &&
-                  (inventoryCategory === "All" || item.category === inventoryCategory)
+                .filter(
+                  (item) =>
+                    item.name
+                      .toLowerCase()
+                      .includes(inventorySearch.toLowerCase()) &&
+                    (inventoryCategory === "All" ||
+                      item.category === inventoryCategory),
                 )
                 .map((item) => (
-                <tr key={item.id} className="border-t">
-                  <td className="p-4 font-semibold">
-                    <span className="text-xl mr-2">{item.emoji}</span>
-                    {item.name}
-                  </td>
-                  <td className="p-4 text-gray-500">{item.category}</td>
-                  <td className="p-4 font-semibold">{money(item.price)}</td>
-                  <td className="p-4">
-                    {inventoryEdit?.id === item.id ? (
-                      <input
-                        type="number"
-                        min="0"
-                        value={inventoryEdit.stock}
-                        onChange={(e) =>
-                          setInventoryEdit({
-                            ...inventoryEdit,
-                            stock: Number(e.target.value),
-                          })
-                        }
-                        className="w-20 border rounded-lg p-2"
-                      />
-                    ) : (
-                      <b>{item.stock}</b>
-                    )}
-                  </td>
-                  <td className="p-4">
-                    <span
-                      className={`text-xs font-bold ${item.stock === 0 ? "text-red-600" : item.stock <= 5 ? "text-amber-600" : "text-emerald-600"}`}
-                    >
-                      {item.stock === 0
-                        ? "Out of stock"
-                        : item.stock <= 5
-                          ? "Low stock"
-                          : "Available"}
-                    </span>
-                  </td>
-                  <td className="p-4">
-                    {inventoryEdit?.id === item.id ? (
-                      <button
-                        onClick={() => {
-                          setMenuItems((prev) =>
-                            prev.map((m) =>
-                              m.id === item.id
-                                ? {
-                                    ...m,
-                                    stock: Math.max(0, inventoryEdit.stock),
-                                  }
-                                : m,
-                            ),
-                          );
-                          setInventoryEdit(null);
-                          notify("Inventory updated");
-                        }}
-                        className="text-emerald-600 font-bold"
-                      >
-                        Save
-                      </button>
-                    ) : (
-                      <div className="flex items-center gap-3">
-                        <button
-                          onClick={() =>
-                            setInventoryEdit({ id: item.id, stock: item.stock })
+                  <tr key={item.id} className="border-t">
+                    <td className="p-4 font-semibold">
+                      <span className="text-xl mr-2">{item.emoji}</span>
+                      {item.name}
+                    </td>
+                    <td className="p-4 text-gray-500">{item.category}</td>
+                    <td className="p-4 font-semibold">{money(item.price)}</td>
+                    <td className="p-4">
+                      {inventoryEdit?.id === item.id ? (
+                        <input
+                          type="number"
+                          min="0"
+                          value={inventoryEdit.stock}
+                          onChange={(e) =>
+                            setInventoryEdit({
+                              ...inventoryEdit,
+                              stock: Number(e.target.value),
+                            })
                           }
-                          className="text-orange-600 font-bold"
-                        >
-                          Edit stock
-                        </button>
+                          className="w-20 border rounded-lg p-2"
+                        />
+                      ) : (
+                        <b>{item.stock}</b>
+                      )}
+                    </td>
+                    <td className="p-4">
+                      <span
+                        className={`text-xs font-bold ${item.stock === 0 ? "text-red-600" : item.stock <= 5 ? "text-amber-600" : "text-emerald-600"}`}
+                      >
+                        {item.stock === 0
+                          ? "Out of stock"
+                          : item.stock <= 5
+                            ? "Low stock"
+                            : "Available"}
+                      </span>
+                    </td>
+                    <td className="p-4">
+                      {inventoryEdit?.id === item.id ? (
                         <button
-                          onClick={() => setConfirmAction({ type: "delete", item })}
-                          className="text-red-500 font-bold"
+                          onClick={() => {
+                            setMenuItems((prev) =>
+                              prev.map((m) =>
+                                m.id === item.id
+                                  ? {
+                                      ...m,
+                                      stock: Math.max(0, inventoryEdit.stock),
+                                    }
+                                  : m,
+                              ),
+                            );
+                            setInventoryEdit(null);
+                            notify("Inventory updated");
+                          }}
+                          className="text-emerald-600 font-bold"
                         >
-                          Delete
+                          Save
                         </button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                      ) : (
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={() =>
+                              setInventoryEdit({
+                                id: item.id,
+                                stock: item.stock,
+                              })
+                            }
+                            className="text-orange-600 font-bold"
+                          >
+                            Edit stock
+                          </button>
+                          <button
+                            onClick={() =>
+                              setConfirmAction({ type: "delete", item })
+                            }
+                            className="text-red-500 font-bold"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         </div>
@@ -2212,9 +2375,14 @@ function App() {
     const paid = orders.filter((o) => {
       if (o.payment !== "Paid") return false;
       const date = new Date(o.date);
-      if (dateFilter === "Today") return date.toDateString() === now.toDateString();
+      if (dateFilter === "Today")
+        return date.toDateString() === now.toDateString();
       if (dateFilter === "Week") return now - date <= 7 * 24 * 60 * 60 * 1000;
-      if (dateFilter === "Month") return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+      if (dateFilter === "Month")
+        return (
+          date.getMonth() === now.getMonth() &&
+          date.getFullYear() === now.getFullYear()
+        );
       return true;
     });
     const totalRevenue = paid.reduce((s, o) => s + o.total, 0);
@@ -2242,7 +2410,11 @@ function App() {
           description="Monitor your canteen's business performance."
           action={
             <div className="flex gap-2">
-              <select value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="px-3 py-2 border rounded-xl text-sm bg-white">
+              <select
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                className="px-3 py-2 border rounded-xl text-sm bg-white"
+              >
                 <option>All</option>
                 <option>Today</option>
                 <option>Week</option>
@@ -2250,9 +2422,36 @@ function App() {
               </select>
               <button
                 onClick={() => {
-                  const rows = [["Order ID", "Customer", "Date", "Method", "Status", "Amount"], ...paid.map((o) => [o.id, o.customer, new Date(o.date).toLocaleDateString(), o.paymentMethod, o.payment, o.total])];
-                  const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n");
-                  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+                  const rows = [
+                    [
+                      "Order ID",
+                      "Customer",
+                      "Date",
+                      "Method",
+                      "Status",
+                      "Amount",
+                    ],
+                    ...paid.map((o) => [
+                      o.id,
+                      o.customer,
+                      new Date(o.date).toLocaleDateString(),
+                      o.paymentMethod,
+                      o.payment,
+                      o.total,
+                    ]),
+                  ];
+                  const csv = rows
+                    .map((row) =>
+                      row
+                        .map(
+                          (value) => `"${String(value).replaceAll('"', '""')}"`,
+                        )
+                        .join(","),
+                    )
+                    .join("\n");
+                  const url = URL.createObjectURL(
+                    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+                  );
                   const link = document.createElement("a");
                   link.href = url;
                   link.download = "campusbite-demo-sales.csv";
@@ -2543,7 +2742,10 @@ function App() {
             >
               Reset demo data
             </button>
-            <button onClick={() => setConfirmAction({ type: "logout" })} className="px-5 py-3 bg-gray-900 text-white rounded-xl font-bold">
+            <button
+              onClick={() => setConfirmAction({ type: "logout" })}
+              className="px-5 py-3 bg-gray-900 text-white rounded-xl font-bold"
+            >
               Sign out
             </button>
           </div>
@@ -2556,18 +2758,27 @@ function App() {
   // FOOD, QR AND CONFIRMATION MODALS
   // ----------------------------------------------------------
 
-  const InventoryFormModal = () => (
+  const InventoryFormModal = () =>
     showInventoryForm ? (
       <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
         <div className="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl">
           <div className="flex justify-between items-center">
             <h2 className="text-xl font-black">Add inventory item</h2>
-            <button onClick={() => setShowInventoryForm(false)} className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center"><X size={18} /></button>
+            <button
+              onClick={() => setShowInventoryForm(false)}
+              className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center"
+            >
+              <X size={18} />
+            </button>
           </div>
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (!inventoryForm.name || Number(inventoryForm.price) < 0 || Number(inventoryForm.stock) < 0) {
+              if (
+                !inventoryForm.name ||
+                Number(inventoryForm.price) < 0 ||
+                Number(inventoryForm.stock) < 0
+              ) {
                 notify("Enter valid item details", "error");
                 return;
               }
@@ -2583,36 +2794,100 @@ function App() {
                   desc: "New campus canteen menu item",
                 },
               ]);
-              setInventoryForm({ name: "", category: "Snacks", price: "", stock: "", emoji: "🍽️" });
+              setInventoryForm({
+                name: "",
+                category: "Snacks",
+                price: "",
+                stock: "",
+                emoji: "🍽️",
+              });
               setShowInventoryForm(false);
               notify("Inventory item added");
             }}
             className="space-y-4 mt-6"
           >
-            <input required placeholder="Item name" value={inventoryForm.name} onChange={(e) => setInventoryForm({ ...inventoryForm, name: e.target.value })} className="w-full p-3 border rounded-xl" />
+            <input
+              required
+              placeholder="Item name"
+              value={inventoryForm.name}
+              onChange={(e) =>
+                setInventoryForm({ ...inventoryForm, name: e.target.value })
+              }
+              className="w-full p-3 border rounded-xl"
+            />
             <div className="grid grid-cols-2 gap-3">
-              <select value={inventoryForm.category} onChange={(e) => setInventoryForm({ ...inventoryForm, category: e.target.value })} className="p-3 border rounded-xl">
-                {["Fast Food", "South Indian", "Beverages", "Meals", "Snacks", "Desserts"].map((item) => <option key={item}>{item}</option>)}
+              <select
+                value={inventoryForm.category}
+                onChange={(e) =>
+                  setInventoryForm({
+                    ...inventoryForm,
+                    category: e.target.value,
+                  })
+                }
+                className="p-3 border rounded-xl"
+              >
+                {[
+                  "Fast Food",
+                  "South Indian",
+                  "Beverages",
+                  "Meals",
+                  "Snacks",
+                  "Desserts",
+                ].map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
               </select>
-              <input placeholder="Emoji" value={inventoryForm.emoji} onChange={(e) => setInventoryForm({ ...inventoryForm, emoji: e.target.value })} className="p-3 border rounded-xl" />
+              <input
+                placeholder="Emoji"
+                value={inventoryForm.emoji}
+                onChange={(e) =>
+                  setInventoryForm({ ...inventoryForm, emoji: e.target.value })
+                }
+                className="p-3 border rounded-xl"
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <input required type="number" min="0" placeholder="Price (₹)" value={inventoryForm.price} onChange={(e) => setInventoryForm({ ...inventoryForm, price: e.target.value })} className="p-3 border rounded-xl" />
-              <input required type="number" min="0" placeholder="Stock" value={inventoryForm.stock} onChange={(e) => setInventoryForm({ ...inventoryForm, stock: e.target.value })} className="p-3 border rounded-xl" />
+              <input
+                required
+                type="number"
+                min="0"
+                placeholder="Price (₹)"
+                value={inventoryForm.price}
+                onChange={(e) =>
+                  setInventoryForm({ ...inventoryForm, price: e.target.value })
+                }
+                className="p-3 border rounded-xl"
+              />
+              <input
+                required
+                type="number"
+                min="0"
+                placeholder="Stock"
+                value={inventoryForm.stock}
+                onChange={(e) =>
+                  setInventoryForm({ ...inventoryForm, stock: e.target.value })
+                }
+                className="p-3 border rounded-xl"
+              />
             </div>
-            <button className="w-full py-3.5 bg-orange-500 text-white rounded-xl font-bold">Add item</button>
+            <button className="w-full py-3.5 bg-orange-500 text-white rounded-xl font-bold">
+              Add item
+            </button>
           </form>
         </div>
       </div>
-    ) : null
-  );
+    ) : null;
 
-  const ConfirmModal = () => (
+  const ConfirmModal = () =>
     confirmAction ? (
       <div className="fixed inset-0 z-[130] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
         <div className="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl">
           <h2 className="text-xl font-black">
-            {confirmAction.type === "delete" ? "Delete inventory item?" : confirmAction.type === "logout" ? "Sign out?" : "Reset demo data?"}
+            {confirmAction.type === "delete"
+              ? "Delete inventory item?"
+              : confirmAction.type === "logout"
+                ? "Sign out?"
+                : "Reset demo data?"}
           </h2>
           <p className="text-sm text-gray-500 mt-2">
             {confirmAction.type === "delete"
@@ -2620,11 +2895,18 @@ function App() {
               : "This restores the original frontend demo state."}
           </p>
           <div className="flex gap-3 mt-6">
-            <button onClick={() => setConfirmAction(null)} className="flex-1 py-3 border rounded-xl font-bold">Cancel</button>
+            <button
+              onClick={() => setConfirmAction(null)}
+              className="flex-1 py-3 border rounded-xl font-bold"
+            >
+              Cancel
+            </button>
             <button
               onClick={() => {
                 if (confirmAction.type === "delete") {
-                  setMenuItems((prev) => prev.filter((item) => item.id !== confirmAction.item.id));
+                  setMenuItems((prev) =>
+                    prev.filter((item) => item.id !== confirmAction.item.id),
+                  );
                   setConfirmAction(null);
                   notify("Inventory item deleted");
                 } else if (confirmAction.type === "logout") {
@@ -2641,33 +2923,52 @@ function App() {
           </div>
         </div>
       </div>
-    ) : null
-  );
+    ) : null;
 
   if (selectedFood) {
     // Rendered below through the modal block in the main layout.
   }
 
   const FoodDetailsModal = () => (
-    <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setSelectedFood(null)}>
-      <div className="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={() => setSelectedFood(null)}
+    >
+      <div
+        className="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="h-44 rounded-2xl bg-gradient-to-br from-orange-50 to-amber-100 flex items-center justify-center text-8xl relative">
           {selectedFood.emoji}
-          <button onClick={() => setSelectedFood(null)} className="absolute top-3 right-3 w-9 h-9 rounded-xl bg-white shadow flex items-center justify-center"><X size={18} /></button>
+          <button
+            onClick={() => setSelectedFood(null)}
+            className="absolute top-3 right-3 w-9 h-9 rounded-xl bg-white shadow flex items-center justify-center"
+          >
+            <X size={18} />
+          </button>
         </div>
-        <p className="text-xs font-bold text-orange-600 mt-5">{selectedFood.category}</p>
+        <p className="text-xs font-bold text-orange-600 mt-5">
+          {selectedFood.category}
+        </p>
         <h2 className="text-2xl font-black mt-1">{selectedFood.name}</h2>
         <p className="text-sm text-gray-500 mt-2">{selectedFood.desc}</p>
         <div className="flex justify-between items-center mt-6">
           <div>
             <p className="text-xs text-gray-400">Price</p>
-            <p className="text-2xl font-black text-orange-600">{money(selectedFood.price)}</p>
+            <p className="text-2xl font-black text-orange-600">
+              {money(selectedFood.price)}
+            </p>
           </div>
-          <p className="text-sm font-semibold text-gray-500">{selectedFood.stock} available</p>
+          <p className="text-sm font-semibold text-gray-500">
+            {selectedFood.stock} available
+          </p>
         </div>
         <button
           disabled={selectedFood.stock <= 0}
-          onClick={() => { addToCart(selectedFood); setSelectedFood(null); }}
+          onClick={() => {
+            addToCart(selectedFood);
+            setSelectedFood(null);
+          }}
           className="w-full mt-6 py-3.5 rounded-xl bg-orange-500 text-white font-bold disabled:bg-gray-300"
         >
           Add to cart
@@ -2683,9 +2984,16 @@ function App() {
           <div className="flex justify-between items-center text-left">
             <div>
               <p className="text-xs font-bold text-orange-600">TABLE QR</p>
-              <h2 className="text-xl font-black mt-1">{selectedTableQr.name}</h2>
+              <h2 className="text-xl font-black mt-1">
+                {selectedTableQr.name}
+              </h2>
             </div>
-            <button onClick={() => setSelectedTableQr(null)} className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center"><X size={18} /></button>
+            <button
+              onClick={() => setSelectedTableQr(null)}
+              className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center"
+            >
+              <X size={18} />
+            </button>
           </div>
           <div className="inline-block p-5 bg-white border rounded-2xl mt-6">
             <QRCodeSVG
@@ -2696,12 +3004,21 @@ function App() {
               aria-label="Table QR code"
             />
           </div>
-          <p className="text-xs text-gray-400 mt-4 break-all">{window.location.origin}/?table={selectedTableQr.id}</p>
+          <p className="text-xs text-gray-400 mt-4 break-all">
+            {window.location.origin}/?table={selectedTableQr.id}
+          </p>
           <div className="grid grid-cols-2 gap-3 mt-5">
-            <button onClick={() => window.print()} className="py-3 rounded-xl border border-gray-200 font-bold flex items-center justify-center gap-2"><Printer size={17} /> Print</button>
+            <button
+              onClick={() => window.print()}
+              className="py-3 rounded-xl border border-gray-200 font-bold flex items-center justify-center gap-2"
+            >
+              <Printer size={17} /> Print
+            </button>
             <button
               onClick={() => {
-                const svg = document.querySelector('[aria-label="Table QR code"]')?.outerHTML;
+                const svg = document.querySelector(
+                  '[aria-label="Table QR code"]',
+                )?.outerHTML;
                 if (!svg) return notify("QR preview is not ready", "error");
                 const blob = new Blob([svg], { type: "image/svg+xml" });
                 const url = URL.createObjectURL(blob);
@@ -2713,7 +3030,9 @@ function App() {
                 notify("QR code downloaded");
               }}
               className="py-3 rounded-xl bg-orange-500 text-white font-bold flex items-center justify-center gap-2"
-            ><Download size={17} /> Download</button>
+            >
+              <Download size={17} /> Download
+            </button>
           </div>
         </div>
       </div>
@@ -2762,7 +3081,8 @@ function App() {
             >
               {React.createElement(icon, {
                 size: 23,
-                className: paymentMethod === name ? "text-orange-600" : "text-gray-500",
+                className:
+                  paymentMethod === name ? "text-orange-600" : "text-gray-500",
               })}
               <p className="font-bold mt-3">{name}</p>
               <p className="text-[10px] text-gray-400 mt-1">{desc}</p>
@@ -2791,10 +3111,20 @@ function App() {
         {paymentMethod === "Card" && (
           <div className="mt-5 p-4 border rounded-xl">
             <p className="font-bold text-sm">Demo card gateway</p>
-            <p className="text-xs text-gray-500 mt-2">Use fictional details only. No card data is stored.</p>
+            <p className="text-xs text-gray-500 mt-2">
+              Use fictional details only. No card data is stored.
+            </p>
             <div className="grid grid-cols-2 gap-3 mt-3">
-              <input aria-label="Demo card number" placeholder="4242 4242 4242 4242" className="p-3 border rounded-xl text-sm" />
-              <input aria-label="Demo expiry" placeholder="12/29" className="p-3 border rounded-xl text-sm" />
+              <input
+                aria-label="Demo card number"
+                placeholder="4242 4242 4242 4242"
+                className="p-3 border rounded-xl text-sm"
+              />
+              <input
+                aria-label="Demo expiry"
+                placeholder="12/29"
+                className="p-3 border rounded-xl text-sm"
+              />
             </div>
           </div>
         )}
@@ -2938,7 +3268,14 @@ function App() {
         <div className="p-4 border-t border-white/10 space-y-2">
           <button
             onClick={() => {
-              setRole(role === "student" ? "staff" : "student");
+              if (role === "student") {
+                setAuthForm({ name: "", email: "", password: "", phone: "" });
+                setStaffLoginError("");
+                setStaffLoginOpen(true);
+                setSidebarOpen(false);
+                return;
+              }
+              setRole("student");
               setPage("dashboard");
               setSelectedOrder(null);
             }}
@@ -3002,8 +3339,14 @@ function App() {
                     ["A new menu item is available", "1 hour ago"],
                     ["Weekly canteen activity report is ready", "Yesterday"],
                   ].map(([text, time]) => (
-                    <button key={text} onClick={() => setNotificationOpen(false)} className="w-full text-left p-3 rounded-xl hover:bg-orange-50">
-                      <p className="text-sm font-semibold text-gray-800">{text}</p>
+                    <button
+                      key={text}
+                      onClick={() => setNotificationOpen(false)}
+                      className="w-full text-left p-3 rounded-xl hover:bg-orange-50"
+                    >
+                      <p className="text-sm font-semibold text-gray-800">
+                        {text}
+                      </p>
                       <p className="text-xs text-gray-400 mt-1">{time}</p>
                     </button>
                   ))}
